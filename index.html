@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GTA RETAIL 6 — Serang City</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD ATAS -->
+  <div class="hud-top">
+    <div class="brand-box">
+      <h1>GTA RETAIL 6</h1>
+      <span id="loc-label">SERANG CITY • SHIFT KASIR</span>
+    </div>
+    <div class="stats-box">
+      <div class="cash" id="cash-display">Rp 150.000</div>
+      <div class="wanted" id="wanted-display">☆☆☆☆☆</div>
+      <div class="online-bar">
+        <button class="btn-mini" id="btn-open-mp">🌐 MABAR</button>
+        <button class="btn-mini mic-off" id="btn-mic">🎙️ OFF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MINIMAP RADAR ALA GTA -->
+  <div id="minimap-wrap">
+    <canvas id="minimap" width="110" height="110"></canvas>
+  </div>
+
+  <div id="toast">Selamat datang di GTA RETAIL 6!</div>
+  <div id="camera-zone"></div>
+
+  <!-- ANALOG VIRTUAL 360° -->
+  <div id="joystick-zone">
+    <div id="joystick-base">
+      <div id="joystick-stick"></div>
+    </div>
+  </div>
+
+  <!-- TOMBOL AKSI KANAN BAWAH -->
+  <div class="action-pad">
+    <button class="act-btn btn-motor" id="btn-motor">🏍️<br>MOTOR</button>
+    <button class="act-btn btn-work" id="btn-work">🛒<br>KASIR</button>
+    <button class="act-btn btn-sprint" id="btn-sprint">⚡<br>LARI</button>
+    <button class="act-btn btn-punch" id="btn-punch">👊<br>MUKUL</button>
+  </div>
+
+  <!-- MODAL MULTIPLAYER & VOICE -->
+  <div id="mp-modal">
+    <div class="mp-card">
+      <h3>🌐 Mabar & Voice Chat</h3>
+      <p class="mp-sub">ID Kamu: <b id="my-peer-id">Menghubungkan...</b></p>
+      <input type="text" id="target-peer-id" placeholder="Tempel ID teman di sini..." />
+      <div class="mp-row">
+        <button class="btn-join" id="btn-connect-peer">Gabung</button>
+        <button class="btn-close" id="btn-close-mp">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
