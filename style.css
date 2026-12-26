@@ -1,0 +1,211 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body, html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0d14;
+  font-family: 'Segoe UI', sans-serif;
+  color: #fff;
+  touch-action: none;
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hud-top {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.brand-box {
+  background: rgba(15, 18, 28, 0.8);
+  backdrop-filter: blur(8px);
+  border-left: 4px solid #ef4444;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.brand-box h1 { font-size: 15px; letter-spacing: 1px; font-weight: 800; }
+.brand-box span { font-size: 11px; color: #facc15; font-weight: 600; }
+
+.stats-box {
+  text-align: right;
+  background: rgba(15, 18, 28, 0.8);
+  backdrop-filter: blur(8px);
+  padding: 8px 12px;
+  border-radius: 8px;
+  pointer-events: auto;
+}
+
+.cash { font-size: 16px; font-weight: 800; color: #4ade80; }
+.wanted { font-size: 13px; color: #facc15; letter-spacing: 2px; margin-top: 2px; }
+.online-bar { display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+
+.btn-mini {
+  background: #7c3aed;
+  border: none;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+.btn-mini.mic-on { background: #16a34a; }
+.btn-mini.mic-off { background: #dc2626; }
+
+#minimap-wrap {
+  position: fixed;
+  top: 76px;
+  left: 12px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(255,255,255,0.45);
+  background: rgba(15, 23, 42, 0.85);
+  z-index: 10;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+}
+
+#toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255,255,255,0.18);
+  padding: 7px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 15;
+  pointer-events: none;
+  transition: opacity 0.25s;
+  opacity: 0;
+  white-space: nowrap;
+}
+
+#camera-zone {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 55%;
+  height: 100%;
+  z-index: 5;
+}
+
+#joystick-zone {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  width: 130px;
+  height: 130px;
+  z-index: 12;
+}
+
+#joystick-base {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  position: relative;
+}
+
+#joystick-stick {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #a855f7, #6d28d9);
+  border: 2px solid #fff;
+  position: absolute;
+  top: 33px;
+  left: 33px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+
+.action-pad {
+  position: fixed;
+  bottom: 24px;
+  right: 20px;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: repeat(2, 62px);
+  gap: 12px;
+}
+
+.act-btn {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.35);
+  background: rgba(17, 24, 39, 0.85);
+  color: #fff;
+  font-weight: 800;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+}
+.act-btn:active { transform: scale(0.9); }
+.btn-punch { background: rgba(220, 38, 38, 0.9); }
+.btn-motor { background: rgba(37, 99, 235, 0.9); }
+.btn-sprint { background: rgba(124, 58, 237, 0.9); }
+.btn-work { background: rgba(234, 179, 8, 0.92); color: #111; }
+
+#mp-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 30;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.mp-card {
+  background: #141824;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  padding: 18px;
+  width: 100%;
+  max-width: 340px;
+}
+.mp-sub { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+.mp-card input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background: #0f172a;
+  color: #fff;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.mp-row { display: flex; gap: 8px; }
+.mp-row button { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: 700; color: #fff; }
+.btn-join { background: #7c3aed; }
+.btn-close { background: #334155; }
