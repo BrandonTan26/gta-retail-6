@@ -13,16 +13,16 @@ import { setupNetwork } from './network.js';
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-// === LOADING SCREEN CONTROL ===
+// === LOADING SCREEN ===
 const loaderScreen = document.getElementById('loader-screen');
 const loaderBar = document.getElementById('loader-bar');
 const loaderText = document.getElementById('loader-text');
 const btnStart = document.getElementById('btn-start-game');
-let loadPct = 15;
+let loadPct = 20;
 const loadTick = setInterval(() => {
-  loadPct = Math.min(92, loadPct + 9);
+  loadPct = Math.min(92, loadPct + 12);
   if (loaderBar) loaderBar.style.width = loadPct + '%';
-}, 260);
+}, 220);
 
 function finishLoading() {
   clearInterval(loadTick);
@@ -30,27 +30,27 @@ function finishLoading() {
   if (loaderText) loaderText.textContent = 'Kota siap! Klik Mulai Main.';
   if (btnStart) btnStart.style.display = 'inline-block';
 }
-setTimeout(finishLoading, 2400);
+setTimeout(finishLoading, 1800);
 
 if (btnStart) {
   btnStart.onclick = () => {
     startBGM();
     if (loaderScreen) {
       loaderScreen.style.opacity = '0';
-      setTimeout(() => loaderScreen.remove(), 480);
+      setTimeout(() => loaderScreen.remove(), 400);
     }
   };
 }
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x60a5fa);
-scene.fog = new THREE.FogExp2(0x93c5fd, 0.0042);
+scene.fog = new THREE.FogExp2(0x93c5fd, 0.0038);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 240);
 scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.45));
@@ -72,9 +72,8 @@ function showToast(msg) {
   toastEl._t = setTimeout(() => (toastEl.style.opacity = '0'), 2400);
 }
 
-const { cashierPad, stockPad, weaponPad } = buildWorld(scene);
+const { cashierPad, stockPad, weaponPad, colliders } = buildWorld(scene);
 const { player, state: pState } = createPlayer(scene, showToast);
-// Posisi spawn aman di tengah jalan raya terbuka (tidak di dalam bangunan!)
 player.position.set(0, 0, 18);
 
 const motor = createMotor(scene);
@@ -84,6 +83,17 @@ const npcs = createNPCs(scene);
 const traffic = createTraffic(scene);
 const train = createTrain(scene);
 setupNetwork({ scene, player, onToast: showToast });
+
+// Fungsi cek tabrakan blok (tidak bisa nembus tembok!)
+function isBlocked(x, z, radius = 0.7) {
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 window.addEventListener('keydown', (e) => {
   startBGM();
@@ -146,9 +156,7 @@ function damagePlayer(amount, pushX, pushZ, msg) {
     player.visible = true; player.position.set(0, 0, 18);
     npcs.forEach((n) => (n.userData.hostile = false));
     updateHUD(); showToast('Kamu tumbang! Respawn di jalan utama.');
-  } else {
-    showToast(msg);
-  }
+  } else showToast(msg);
 }
 
 let joyVec = { x: 0, y: 0 };
@@ -194,7 +202,7 @@ function hitNPC(npc, dmg) {
     if (npc.userData.role === 'Pencuri') { cash += 75000; showToast('Pencuri tumbang! +Rp 75.000'); }
     else { wanted = Math.min(5, wanted + 1); cash += 20000; showToast(`${npc.userData.role} tumbang!`); }
     npc.userData.hp = npc.userData.maxHp; npc.userData.hostile = false;
-    npc.position.set((Math.random() - 0.5) * 40, 0, (Math.random() - 0.5) * 40);
+    npc.position.set(0, 0, (Math.random() > 0.5 ? 35 : -35));
     updateHUD();
   } else showToast(`${npc.userData.role} kena -${dmg} HP!`);
 }
@@ -300,15 +308,24 @@ function animate() {
   const isMoving = mag > 0.08;
   const activeObj = currentVehicle || player;
   const moveSpeed = currentVehicle ? (currentVehicle.userData.maxSpeed || 22) : (isSprinting ? 10 : 5.2);
+  const colRadius = currentVehicle ? 1.45 : 0.7;
 
   if (isMoving) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const angle = Math.atan2(-nx, -ny) + camYaw;
     activeObj.rotation.y = angle;
-    activeObj.position.x += Math.sin(angle) * moveSpeed * dt;
-    activeObj.position.z += Math.cos(angle) * moveSpeed * dt;
-    walkPhase += dt * (isSprinting ? 14 : 9);
+    const dx = Math.sin(angle) * moveSpeed * dt;
+    const dz = Math.cos(angle) * moveSpeed * dt;
 
+    // Gerak terpisah sumbu X & Z supaya bisa "geser" mulus di tembok tanpa nembus
+    if (!isBlocked(activeObj.position.x + dx, activeObj.position.z, colRadius)) {
+      activeObj.position.x += dx;
+    }
+    if (!isBlocked(activeObj.position.x, activeObj.position.z + dz, colRadius)) {
+      activeObj.position.z += dz;
+    }
+
+    walkPhase += dt * (isSprinting ? 14 : 9);
     if (!currentVehicle) {
       stepTimer -= dt;
       if (stepTimer <= 0) {
@@ -378,14 +395,19 @@ function animate() {
     if (u.hostile && !currentVehicle) {
       const ang = Math.atan2(player.position.x - npc.position.x, player.position.z - npc.position.z);
       npc.rotation.y = ang;
-      if (dist > 1.7) { npc.position.x += Math.sin(ang) * 3.8 * dt; npc.position.z += Math.cos(ang) * 3.8 * dt; }
-      else {
+      if (dist > 1.7) {
+        const nx = npc.position.x + Math.sin(ang) * 3.8 * dt;
+        const nz = npc.position.z + Math.cos(ang) * 3.8 * dt;
+        if (!isBlocked(nx, nz, 0.5)) { npc.position.x = nx; npc.position.z = nz; }
+      } else {
         u.attackTimer -= dt;
         if (u.attackTimer <= 0) { u.attackTimer = 1.05; damagePlayer(8, 0, 0, `${u.role} memukul balik!`); }
       }
     } else if (!u.staticNpc) {
       u.dir += (Math.random() - 0.5) * 0.04;
-      npc.position.x += Math.sin(u.dir) * 1.3 * dt; npc.position.z += Math.cos(u.dir) * 1.3 * dt;
+      const nx = npc.position.x + Math.sin(u.dir) * 1.3 * dt;
+      const nz = npc.position.z + Math.cos(u.dir) * 1.3 * dt;
+      if (!isBlocked(nx, nz, 0.5)) { npc.position.x = nx; npc.position.z = nz; } else u.dir += Math.PI;
       npc.rotation.y = u.dir;
     }
     npc.rotation.z = u.hurtTimer > 0 ? 0.3 : 0;
