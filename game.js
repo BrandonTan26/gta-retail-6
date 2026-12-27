@@ -14,21 +14,19 @@ import { setupNetwork } from './network.js';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false; // dimatikan agar FPS mulus
 
-// Langit biru siang cerah ala GTA / Mafia City
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x60a5fa);
-scene.fog = new THREE.FogExp2(0x93c5fd, 0.0028);
+scene.fog = new THREE.FogExp2(0x93c5fd, 0.0042);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 480);
-scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.35));
-const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 260);
+scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.25);
 sun.position.set(55, 85, 45);
-sun.castShadow = true;
 scene.add(sun);
 
 const toastEl = document.getElementById('toast');
@@ -42,7 +40,7 @@ function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.style.opacity = '1';
   clearTimeout(toastEl._t);
-  toastEl._t = setTimeout(() => (toastEl.style.opacity = '0'), 2600);
+  toastEl._t = setTimeout(() => (toastEl.style.opacity = '0'), 2400);
 }
 
 const { cashierPad, stockPad, weaponPad } = buildWorld(scene);
@@ -89,6 +87,10 @@ let isSprinting = false;
 let punchTimer = 0;
 let hitCooldown = 0;
 let walkPhase = 0;
+let frameCount = 0;
+
+const tmpVec = new THREE.Vector3();
+const camDesired = new THREE.Vector3();
 
 const WEAPON_STATS = {
   fist: { name: 'Tangan', dmg: 28, range: 2.6 },
@@ -110,12 +112,14 @@ function updateHUD() {
 }
 updateHUD();
 
-function damagePlayer(amount, pushVec, msg) {
+function damagePlayer(amount, pushX, pushZ, msg) {
   if (hitCooldown > 0) return;
   hitCooldown = 0.85;
   playerHP -= amount;
   playCrash();
-  if (pushVec) (currentVehicle || player).position.add(pushVec);
+  const obj = currentVehicle || player;
+  obj.position.x += pushX;
+  obj.position.z += pushZ;
   updateHUD();
   if (playerHP <= 0) {
     playerHP = 100; wanted = 0; currentVehicle = null;
@@ -166,7 +170,8 @@ function hitNPC(npc, dmg) {
   npc.userData.hurtTimer = 0.35;
   npc.userData.hostile = true;
   npc.userData.staticNpc = false;
-  npc.position.add(new THREE.Vector3().subVectors(npc.position, player.position).normalize().multiplyScalar(0.9));
+  tmpVec.subVectors(npc.position, player.position).normalize().multiplyScalar(0.9);
+  npc.position.add(tmpVec);
   if (npc.userData.hp <= 0) {
     if (npc.userData.role === 'Pencuri') { cash += 75000; showToast('Pencuri tumbang! +Rp 75.000'); }
     else { wanted = Math.min(5, wanted + 1); cash += 20000; showToast(`${npc.userData.role} tumbang! Wanted naik.`); }
@@ -192,7 +197,7 @@ function toggleVehicle() {
     currentVehicle = motor;
     player.visible = true;
     playMotorStart();
-    showToast('Naik Motor! Gaspol!');
+    showToast('Naik Motor Sport! Gaspol!');
     return;
   }
   let nearest = null, minD = 4.6;
@@ -204,7 +209,7 @@ function toggleVehicle() {
     const u = nearest.userData;
     if (u.hasDriver) {
       u.hasDriver = false;
-      const ejected = buildHumanNPC({ role: 'Supir', hostile: true, shirt: 0x334155 });
+      const ejected = buildHumanNPC({ role: 'Supir', model: 'warga_pria_01.glb', hostile: true, shirt: 0x334155 });
       ejected.position.set(nearest.position.x - 2.3, 0, nearest.position.z);
       scene.add(ejected);
       npcs.push(ejected);
@@ -218,7 +223,7 @@ function toggleVehicle() {
     player.visible = u.type === 'motor';
     playMotorStart();
   } else {
-    showToast('Dekati Motor atau mobil/taxy di jalan!');
+    showToast('Dekati Motor Sport atau mobil/taxy di jalan!');
   }
 }
 
@@ -236,7 +241,7 @@ document.getElementById('btn-punch').onclick = () => {
   if (wKey === 'pistol') {
     playGunshot();
     const dir = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
     b.position.set(player.position.x, 1.35, player.position.z).addScaledVector(dir, 0.8);
     scene.add(b);
     bullets.push({ mesh: b, dir, life: 0.75, dmg: stat.dmg });
@@ -281,7 +286,7 @@ function drawMinimap() {
   const focus = currentVehicle ? currentVehicle.position : player.position;
   ctx.fillStyle = '#475569';
   [0, -95, 95].forEach((rx) => ctx.fillRect(cx + (rx - 7 - focus.x) * scale, 0, 14 * scale, 110));
-  [65, -75, 160].forEach((rz) => ctx.fillRect(0, cy + (rz - 7 - focus.z) * scale, 110, 14 * scale));
+  [65, -75].forEach((rz) => ctx.fillRect(0, cy + (rz - 7 - focus.z) * scale, 110, 14 * scale));
   ctx.fillStyle = '#facc15';
   ctx.beginPath(); ctx.arc(cx + (-48 - focus.x) * scale, cy + (-32 - focus.z) * scale, 5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f97316';
@@ -294,6 +299,7 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, clock.getDelta());
+  frameCount++;
   if (hitCooldown > 0) hitCooldown -= dt;
   if (pState.mixer) pState.mixer.update(dt);
 
@@ -310,14 +316,14 @@ function animate() {
   if (isMoving) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const angle = Math.atan2(-nx, -ny) + camYaw;
-    const speed = currentVehicle ? (currentVehicle.userData.maxSpeed || 22) : (isSprinting ? 10 : 5.2);
+    const speed = currentVehicle ? (currentVehicle.userData.maxSpeed || 23) : (isSprinting ? 10 : 5.2);
     activeObj.rotation.y = angle;
     activeObj.position.x += Math.sin(angle) * speed * dt;
     activeObj.position.z += Math.cos(angle) * speed * dt;
     walkPhase += dt * (isSprinting ? 14 : 9);
   }
-  activeObj.position.x = Math.max(-310, Math.min(310, activeObj.position.x));
-  activeObj.position.z = Math.max(-310, Math.min(310, activeObj.position.z));
+  activeObj.position.x = Math.max(-250, Math.min(250, activeObj.position.x));
+  activeObj.position.z = Math.max(-250, Math.min(250, activeObj.position.z));
 
   if (pState.bones && !pState.mixer) {
     const b = pState.bones, r = pState.rest || {};
@@ -354,14 +360,14 @@ function animate() {
 
   // Kereta API
   train.position.z += train.userData.speed * dt;
-  if (train.position.z > 240) train.position.z = -240;
+  if (train.position.z > 220) train.position.z = -220;
   train.userData.hornTimer -= dt;
   if (Math.hypot(activeObj.position.x - train.position.x, activeObj.position.z - (train.position.z - 12)) < 26 && train.userData.hornTimer <= 0) {
     playTrainHorn(); train.userData.hornTimer = 4.5;
   }
   if (Math.abs(activeObj.position.x - train.position.x) < 2.2 &&
       activeObj.position.z < train.position.z + 6.5 && activeObj.position.z > train.position.z - 30.5) {
-    damagePlayer(45, new THREE.Vector3(-4.5, 0, 0), 'TERTABRAK KERETA! -45 HP');
+    damagePlayer(45, -4.5, 0, 'TERTABRAK KERETA! -45 HP');
   }
 
   // Traffic berhenti jika ada orang / kendaraan di depan
@@ -375,7 +381,8 @@ function animate() {
     if (pSameLane && pAheadZ > 1.8 && pAheadZ < 11.5) { blocked = true; personInFront = !currentVehicle; }
 
     if (!blocked) {
-      for (const npc of npcs) {
+      for (let i = 0; i < npcs.length; i++) {
+        const npc = npcs[i];
         const nAheadZ = (npc.position.z - v.position.z) * u.dir;
         if (Math.abs(npc.position.x - v.position.x) < 2.5 && nAheadZ > 1.8 && nAheadZ < 9.5) {
           blocked = true; personInFront = true; break;
@@ -383,7 +390,8 @@ function animate() {
       }
     }
     if (!blocked) {
-      for (const other of traffic) {
+      for (let i = 0; i < traffic.length; i++) {
+        const other = traffic[i];
         if (other === v) continue;
         const oAheadZ = (other.position.z - v.position.z) * u.dir;
         if (Math.abs(other.position.x - v.position.x) < 2.5 && oAheadZ > 3.0 && oAheadZ < 10.5) { blocked = true; break; }
@@ -398,8 +406,8 @@ function animate() {
       u.speed = Math.min(u.baseSpeed, u.speed + 9 * dt);
     }
     v.position.z += u.dir * u.speed * dt;
-    if (u.dir === 1 && v.position.z > 210) v.position.z = -210;
-    if (u.dir === -1 && v.position.z < -210) v.position.z = 210;
+    if (u.dir === 1 && v.position.z > 190) v.position.z = -190;
+    if (u.dir === -1 && v.position.z < -190) v.position.z = 190;
   });
 
   // Peluru
@@ -408,8 +416,10 @@ function animate() {
     bul.mesh.position.addScaledVector(bul.dir, 36 * dt);
     bul.life -= dt;
     let hit = false;
-    for (const npc of npcs) {
-      if (bul.mesh.position.distanceTo(new THREE.Vector3(npc.position.x, 1.1, npc.position.z)) < 1.15) {
+    for (let j = 0; j < npcs.length; j++) {
+      const npc = npcs[j];
+      tmpVec.set(npc.position.x, 1.1, npc.position.z);
+      if (bul.mesh.position.distanceTo(tmpVec) < 1.15) {
         hitNPC(npc, bul.dmg); hit = true; break;
       }
     }
@@ -417,7 +427,8 @@ function animate() {
   }
 
   // NPC AI
-  npcs.forEach((npc) => {
+  for (let i = 0; i < npcs.length; i++) {
+    const npc = npcs[i];
     const u = npc.userData;
     const dist = npc.position.distanceTo(player.position);
     if (u.hostile && !currentVehicle) {
@@ -430,7 +441,7 @@ function animate() {
         u.attackTimer -= dt;
         if (u.attackTimer <= 0) {
           u.attackTimer = 1.05;
-          damagePlayer(u.role === 'Pencuri' ? 12 : 8, null, `${u.role} memukulmu balik!`);
+          damagePlayer(u.role === 'Pencuri' ? 12 : 8, 0, 0, `${u.role} memukulmu balik!`);
         }
       }
     } else if (!u.staticNpc) {
@@ -441,17 +452,19 @@ function animate() {
     }
     npc.rotation.z = u.hurtTimer > 0 ? 0.35 : 0;
     if (u.hurtTimer > 0) u.hurtTimer -= dt;
-  });
+  }
 
   const focus = currentVehicle ? currentVehicle.position : player.position;
   const distCam = currentVehicle ? (currentVehicle.userData.type === 'motor' ? 8.0 : 10.5) : 5.8;
-  camera.position.lerp(
-    new THREE.Vector3(focus.x - Math.sin(camYaw) * distCam, focus.y + 2.3 + camPitch * 3.5, focus.z - Math.cos(camYaw) * distCam),
-    0.14
+  camDesired.set(
+    focus.x - Math.sin(camYaw) * distCam,
+    focus.y + 2.3 + camPitch * 3.5,
+    focus.z - Math.cos(camYaw) * distCam
   );
+  camera.position.lerp(camDesired, 0.14);
   camera.lookAt(focus.x, focus.y + 1.35, focus.z);
 
-  drawMinimap();
+  if (frameCount % 3 === 0) drawMinimap();
   renderer.render(scene, camera);
 }
 animate();
