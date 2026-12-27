@@ -11,13 +11,13 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.FogExp2(0xcceeff, 0.0045);
+scene.background = new THREE.Color(0xd6b88e);
+scene.fog = new THREE.FogExp2(0xc9ad86, 0.0085);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 320);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 1.15));
-const sun = new THREE.DirectionalLight(0xfffbeb, 1.4);
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5c4f3d, 1.1));
+const sun = new THREE.DirectionalLight(0xffd9a0, 1.45);
 sun.position.set(35, 55, 25);
 sun.castShadow = true;
 scene.add(sun);
@@ -180,6 +180,10 @@ function drawMinimap() {
   ctx.fillStyle = '#334155';
   ctx.fillRect(cx + (-7 - player.position.x) * scale, 0, 14 * scale, 110);
 
+  // Rel kereta
+  ctx.fillStyle = '#78716c';
+  ctx.fillRect(cx + (11 - player.position.x) * scale, 0, 4 * scale, 110);
+
   // Titik Toko
   ctx.fillStyle = '#ef4444';
   ctx.fillRect(cx + (-18 - player.position.x) * scale, cy + (-14 - player.position.z) * scale, 12, 10);
@@ -243,7 +247,7 @@ function animate() {
     pState.fallbackLegs.right.rotation.x = 0;
   }
 
-  // Animasi tulang untuk avatar.glb (Avaturn) — bebas T-pose!
+  // Animasi tulang untuk avatar.glb (bebas T-pose)
   if (pState.bones) {
     const b = pState.bones;
     const swing = isMoving && !onMotor ? Math.sin(walkPhase) * (isSprinting ? 0.65 : 0.42) : 0;
