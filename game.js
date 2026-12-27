@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { playBeep, playPunch, playMotorStart } from './audio.js';
+import { playBeep, playPunch, playMotorStart, startBGM, toggleBGM } from './audio.js';
 import { buildWorld } from './world.js';
-import { createPlayer, createMotor, createNPCs } from './entities.js';
+import { createPlayer, createMotor, createNPCs, createTraffic } from './entities.js';
 import { setupNetwork } from './network.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -34,10 +34,23 @@ function showToast(msg) {
   toastEl._t = setTimeout(() => (toastEl.style.opacity = '0'), 2600);
 }
 
+// Mulai musik latar pada klik/sentuhan pertama
+window.addEventListener('pointerdown', () => startBGM(), { once: true });
+window.addEventListener('keydown', () => startBGM(), { once: true });
+
+// Tombol mute/unmute musik (shortcut tombol M)
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') {
+    const on = toggleBGM();
+    showToast(on ? 'Musik latar: ON' : 'Musik latar: OFF');
+  }
+});
+
 const { cashierPad, stockPad } = buildWorld(scene);
 const { player, state: pState } = createPlayer(scene, showToast);
 const motor = createMotor(scene);
 const npcs = createNPCs(scene);
+const traffic = createTraffic(scene);
 setupNetwork({ scene, player, onToast: showToast });
 
 let cash = 150000;
@@ -60,7 +73,7 @@ const joyStick = document.getElementById('joystick-stick');
 let joyActive = false;
 const maxRadius = 40;
 
-joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); joyActive = true; moveJoy(e.touches[0]); }, { passive: false });
+joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); startBGM(); joyActive = true; moveJoy(e.touches[0]); }, { passive: false });
 joyZone.addEventListener('touchmove', (e) => { e.preventDefault(); if (joyActive) moveJoy(e.touches[0]); }, { passive: false });
 joyZone.addEventListener('touchend', () => {
   joyActive = false;
@@ -115,7 +128,7 @@ document.getElementById('btn-punch').onclick = () => {
         } else {
           wanted = Math.min(5, wanted + 1);
           cash += 20000;
-          showToast('Warga tumbang! Wanted naik.');
+          showToast(`${npc.userData.role} tumbang! Wanted naik.`);
         }
         npc.userData.hp = 100;
         npc.position.set((Math.random() - 0.5) * 32, 0, (Math.random() - 0.5) * 32);
@@ -176,33 +189,32 @@ function drawMinimap() {
   const cy = 55;
   const scale = 1.6;
 
-  // Jalan utama
   ctx.fillStyle = '#334155';
   ctx.fillRect(cx + (-7 - player.position.x) * scale, 0, 14 * scale, 110);
 
-  // Rel kereta
   ctx.fillStyle = '#78716c';
   ctx.fillRect(cx + (11 - player.position.x) * scale, 0, 4 * scale, 110);
 
-  // Titik Toko
   ctx.fillStyle = '#ef4444';
   ctx.fillRect(cx + (-18 - player.position.x) * scale, cy + (-14 - player.position.z) * scale, 12, 10);
 
-  // Motor
   ctx.fillStyle = '#3b82f6';
   ctx.beginPath();
   ctx.arc(cx + (motor.position.x - player.position.x) * scale, cy + (motor.position.z - player.position.z) * scale, 4, 0, Math.PI * 2);
   ctx.fill();
 
-  // NPC
   npcs.forEach((n) => {
-    ctx.fillStyle = n.userData.role === 'Pencuri' ? '#f97316' : '#22c55e';
+    ctx.fillStyle = n.userData.role === 'Pencuri' ? '#f97316' : (n.userData.role === 'Pedagang' ? '#facc15' : '#22c55e');
     ctx.beginPath();
-    ctx.arc(cx + (n.position.x - player.position.x) * scale, cy + (n.position.z - player.position.z) * scale, 3, 0, Math.PI * 2);
+    ctx.arc(cx + (n.position.x - player.position.x) * scale, cy + (n.position.z - player.position.z) * scale, 2.8, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Player di tengah
+  traffic.forEach((v) => {
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(cx + (v.position.x - player.position.x) * scale - 2, cy + (v.position.z - player.position.z) * scale - 2, 4, 4);
+  });
+
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
@@ -229,7 +241,8 @@ function animate() {
   if (isMoving) {
     const nx = ix / Math.max(1, mag);
     const ny = iy / Math.max(1, mag);
-    const angle = Math.atan2(nx, ny) + camYaw;
+    // FIX ARAH: -nx, -ny biar maju = menjauh kamera, kiri/kanan sesuai layar
+    const angle = Math.atan2(-nx, -ny) + camYaw;
     const speed = onMotor ? 17 : (isSprinting ? 9.5 : 5);
     const target = onMotor ? motor : player;
 
@@ -289,12 +302,23 @@ function animate() {
     pState.fallbackArms.right.rotation.x = 0;
   }
 
+  // Gerak NPC (pedagang tetap di lapak, warga & pencuri jalan)
   npcs.forEach((npc) => {
-    npc.userData.dir += (Math.random() - 0.5) * 0.04;
-    npc.position.x += Math.sin(npc.userData.dir) * 1.4 * dt;
-    npc.position.z += Math.cos(npc.userData.dir) * 1.4 * dt;
+    if (!npc.userData.staticNpc) {
+      npc.userData.dir += (Math.random() - 0.5) * 0.04;
+      npc.position.x += Math.sin(npc.userData.dir) * 1.4 * dt;
+      npc.position.z += Math.cos(npc.userData.dir) * 1.4 * dt;
+      npc.rotation.y = npc.userData.dir;
+    }
     npc.rotation.z = npc.userData.hurtTimer > 0 ? 0.35 : 0;
     if (npc.userData.hurtTimer > 0) npc.userData.hurtTimer -= dt;
+  });
+
+  // Gerak kendaraan lalu-lalang
+  traffic.forEach((v) => {
+    v.position.z += v.userData.dir * v.userData.speed * dt;
+    if (v.userData.dir === 1 && v.position.z > 105) v.position.z = -105;
+    if (v.userData.dir === -1 && v.position.z < -105) v.position.z = 105;
   });
 
   const focus = onMotor ? motor.position : player.position;
