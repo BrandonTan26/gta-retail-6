@@ -200,7 +200,7 @@ export function buildWorld(scene) {
   storeGroup.add(backWall, leftWall, rightWall, frontGlass, roof, fasciaRed, fasciaYellow, fasciaBlue);
   scene.add(storeGroup);
 
-  // === RUKO KUSAM BERTEKSTUR DI SEBERANG REL & SISI KIRI ===
+  // === RUKO KUSAM BERTEKSTUR ===
   const wallTexList = [wallTex1, wallTex2, wallTex3];
   const awningColors = [0x1e40af, 0x991b1b, 0x166534, 0x9a3412, 0x334155];
   const rollingMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.7, metalness: 0.35 });
