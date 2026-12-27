@@ -66,7 +66,7 @@ export function createPlayer(scene, onStatus) {
 
   const loader = new GLTFLoader();
   loader.load(
-    './models/player.glb',
+    './models/avatar.glb',
     (gltf) => {
       const model = gltf.scene;
       model.traverse((c) => {
@@ -75,7 +75,8 @@ export function createPlayer(scene, onStatus) {
           c.receiveShadow = true;
         }
       });
-      // Auto-scale biar pas ~1.8m
+
+      // Auto-scale biar tinggi ~1.8m
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();
       box.getSize(size);
@@ -83,6 +84,12 @@ export function createPlayer(scene, onStatus) {
         const s = 1.8 / size.y;
         model.scale.setScalar(s);
       }
+
+      // Pastikan kaki tepat menapak di y = 0
+      model.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(model);
+      model.position.y -= scaledBox.min.y;
+
       player.add(model);
       state.usingGLB = true;
 
@@ -92,12 +99,13 @@ export function createPlayer(scene, onStatus) {
           state.actions[clip.name.toLowerCase()] = state.mixer.clipAction(clip);
         });
       }
-      onStatus?.('Model 3D player.glb berhasil dimuat!');
+      onStatus?.('Model 3D avatar.glb berhasil dimuat!');
     },
     undefined,
-    () => {
+    (err) => {
+      console.error('Gagal load avatar.glb:', err);
       buildFallback();
-      onStatus?.('Karakter siap! Upload models/player.glb kapan saja.');
+      onStatus?.('Gagal memuat avatar.glb, memakai karakter cadangan.');
     }
   );
 
