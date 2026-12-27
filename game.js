@@ -52,13 +52,16 @@ const traffic = createTraffic(scene);
 const train = createTrain(scene);
 setupNetwork({ scene, player, onToast: showToast });
 
+pState.armFixMode = 0;
+
 window.addEventListener('pointerdown', () => startBGM(), { once: true });
 window.addEventListener('keydown', (e) => {
   startBGM();
   if (e.code === 'KeyM') showToast(toggleBGM() ? 'BGM: ON' : 'BGM: OFF');
   if (e.code === 'KeyP') {
-    pState.armFixMode = (pState.armFixMode + 1) % 3;
-    showToast(`Mode pose tangan: ${pState.armFixMode + 1}/3`);
+    pState.armFixMode = (pState.armFixMode + 1) % 4;
+    const labels = ['Turun (Z+)', 'Turun (Z-)', 'Turun (X-)', 'Asli GLB'];
+    showToast(`Pose tangan: ${labels[pState.armFixMode]} (${pState.armFixMode + 1}/4)`);
   }
   if (e.code === 'KeyF') toggleVehicle();
 });
@@ -315,19 +318,16 @@ function drawMinimap() {
   [0, -95, 95].forEach((rx) => ctx.fillRect(cx + (rx - 7 - focus.x) * scale, 0, 14 * scale, 110));
   [65, -75, 160].forEach((rz) => ctx.fillRect(0, cy + (rz - 7 - focus.z) * scale, 110, 14 * scale));
 
-  // Monas (emas)
   ctx.fillStyle = '#facc15';
   ctx.beginPath();
   ctx.arc(cx + (-48 - focus.x) * scale, cy + (-32 - focus.z) * scale, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Rel & Kereta
   ctx.fillStyle = '#94a3b8';
   ctx.fillRect(cx + (12 - focus.x) * scale, 0, 2.5, 110);
   ctx.fillStyle = '#f97316';
   ctx.fillRect(cx + (train.position.x - focus.x) * scale - 2, cy + (train.position.z - focus.z) * scale - 6, 4, 12);
 
-  // Player
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(cx, cy, 4, 0, Math.PI * 2);
@@ -362,43 +362,44 @@ function animate() {
   activeObj.position.x = Math.max(-310, Math.min(310, activeObj.position.x));
   activeObj.position.z = Math.max(-310, Math.min(310, activeObj.position.z));
 
-  // === FIX POSE TANGAN & KAKI (PAKAI ROTASI ASLI AVATAR) ===
+  // === FIX POSE TANGAN & KAKI ===
   if (pState.bones) {
     const b = pState.bones;
-    const r = pState.rest;
-    const swing = isMoving && !currentVehicle ? Math.sin(walkPhase) * (isSprinting ? 0.55 : 0.35) : 0;
+    const r = pState.rest || {};
+    const swing = isMoving && !currentVehicle ? Math.sin(walkPhase) * (isSprinting ? 0.35 : 0.22) : 0;
 
-    // Kembalikan semua tulang ke rotasi asli terlebih dahulu
+    // Reset semua tulang ke pose asli file avatar.glb
     Object.keys(b).forEach((k) => {
-      if (b[k] && r[k]) {
-        b[k].rotation.set(r[k].x, r[k].y, r[k].z);
-      }
+      if (b[k] && r[k]) b[k].rotation.set(r[k].x, r[k].y, r[k].z);
     });
 
-    if (currentVehicle && currentVehicle.userData.type === 'motor') {
-      if (b.leftArm) b.leftArm.rotation.x += -0.6;
-      if (b.rightArm) b.rightArm.rotation.x += -0.6;
-      if (b.leftUpLeg) b.leftUpLeg.rotation.x += -0.9;
-      if (b.rightUpLeg) b.rightUpLeg.rotation.x += -0.9;
-      if (b.leftLeg) b.leftLeg.rotation.x += 0.9;
-      if (b.rightLeg) b.rightLeg.rotation.x += 0.9;
-    } else {
-      // Turunkan lengan dari T-pose relatif terhadap rest pose
+    if (!currentVehicle) {
       if (pState.armFixMode === 0) {
-        if (b.leftArm) b.leftArm.rotation.x += 1.2 - swing * 0.6;
-        if (b.rightArm) b.rightArm.rotation.x += punchTimer > 0 ? -0.2 : 1.2 + swing * 0.6;
+        // Default: turunkan tangan lewat sumbu Z (bukan X biar tidak maju seperti vampir)
+        if (b.leftArm) b.leftArm.rotation.z += 1.25;
+        if (b.rightArm) b.rightArm.rotation.z -= 1.25;
       } else if (pState.armFixMode === 1) {
-        if (b.leftArm) { b.leftArm.rotation.z += 1.2; b.leftArm.rotation.x -= swing * 0.6; }
-        if (b.rightArm) { b.rightArm.rotation.z -= 1.2; b.rightArm.rotation.x += punchTimer > 0 ? -1.1 : swing * 0.6; }
-      } else {
-        if (b.leftArm) { b.leftArm.rotation.z -= 1.2; b.leftArm.rotation.x -= swing * 0.6; }
-        if (b.rightArm) { b.rightArm.rotation.z += 1.2; b.rightArm.rotation.x += punchTimer > 0 ? -1.1 : swing * 0.6; }
+        if (b.leftArm) b.leftArm.rotation.z -= 1.25;
+        if (b.rightArm) b.rightArm.rotation.z += 1.25;
+      } else if (pState.armFixMode === 2) {
+        if (b.leftArm) b.leftArm.rotation.x -= 1.25;
+        if (b.rightArm) b.rightArm.rotation.x -= 1.25;
       }
+      // Mode 3 = pose asli GLB tanpa modifikasi tangan
 
-      if (b.leftUpLeg) b.leftUpLeg.rotation.x += swing;
-      if (b.rightUpLeg) b.rightUpLeg.rotation.x -= swing;
-      if (b.leftLeg && isMoving) b.leftLeg.rotation.x += Math.max(0, -Math.sin(walkPhase)) * 0.35;
-      if (b.rightLeg && isMoving) b.rightLeg.rotation.x += Math.max(0, Math.sin(walkPhase)) * 0.35;
+      // Ayunan jalan sangat ringan supaya kaki tidak pernah terbalik
+      if (isMoving) {
+        if (b.leftUpLeg) b.leftUpLeg.rotation.x += swing;
+        if (b.rightUpLeg) b.rightUpLeg.rotation.x -= swing;
+        if (b.leftArm) b.leftArm.rotation.x -= swing * 0.6;
+        if (b.rightArm) b.rightArm.rotation.x += swing * 0.6;
+      }
+      if (punchTimer > 0 && b.rightArm) b.rightArm.rotation.x -= 1.0;
+    } else if (currentVehicle.userData.type === 'motor') {
+      if (b.leftUpLeg) b.leftUpLeg.rotation.x -= 0.7;
+      if (b.rightUpLeg) b.rightUpLeg.rotation.x -= 0.7;
+      if (b.leftLeg) b.leftLeg.rotation.x += 0.7;
+      if (b.rightLeg) b.rightLeg.rotation.x += 0.7;
     }
   }
 
@@ -425,36 +426,62 @@ function animate() {
     damagePlayer(45, new THREE.Vector3(-4.5, 0, 0), 'TERTABRAK KERETA! -45 HP');
   }
 
-  // === TRAFFIC: BERENTI JIKA TERHALANG & BISA MENABRAK PLAYER ===
+  // === TRAFFIC: BERHENTI OTOMATIS JIKA ADA ORANG / KENDARAAN DI DEPAN ===
   traffic.forEach((v) => {
     const u = v.userData;
     if (v === currentVehicle || u.playerOwned) return;
 
     let blocked = false;
-    const aheadZ = (activeObj.position.z - v.position.z) * u.dir;
-    const sameLane = Math.abs(activeObj.position.x - v.position.x) < 2.4;
-    if (currentVehicle && sameLane && aheadZ > 2.8 && aheadZ < 9.5) {
+    let personInFront = false;
+
+    // 1. Cek player (baik jalan kaki maupun naik kendaraan)
+    const pAheadZ = (activeObj.position.z - v.position.z) * u.dir;
+    const pSameLane = Math.abs(activeObj.position.x - v.position.x) < 2.7;
+    if (pSameLane && pAheadZ > 1.8 && pAheadZ < 11.5) {
       blocked = true;
+      personInFront = !currentVehicle;
+    }
+
+    // 2. Cek NPC warga / pedagang di depan
+    if (!blocked) {
+      for (const npc of npcs) {
+        const nAheadZ = (npc.position.z - v.position.z) * u.dir;
+        const nSameLane = Math.abs(npc.position.x - v.position.x) < 2.5;
+        if (nSameLane && nAheadZ > 1.8 && nAheadZ < 9.5) {
+          blocked = true;
+          personInFront = true;
+          break;
+        }
+      }
+    }
+
+    // 3. Cek kendaraan lain di depan supaya tidak saling tabrak
+    if (!blocked) {
+      for (const other of traffic) {
+        if (other === v) continue;
+        const oAheadZ = (other.position.z - v.position.z) * u.dir;
+        const oSameLane = Math.abs(other.position.x - v.position.x) < 2.5;
+        if (oSameLane && oAheadZ > 3.0 && oAheadZ < 10.5) {
+          blocked = true;
+          break;
+        }
+      }
     }
 
     u.hornTimer -= dt;
     if (blocked) {
-      u.speed = Math.max(0, u.speed - 20 * dt);
-      if (u.hornTimer <= 0) { playHorn(); u.hornTimer = 2.6; }
+      u.speed = Math.max(0, u.speed - 28 * dt);
+      if (u.hornTimer <= 0 && (personInFront || pSameLane)) {
+        playHorn();
+        u.hornTimer = 2.8;
+      }
     } else {
-      u.speed = Math.min(u.baseSpeed, u.speed + 10 * dt);
+      u.speed = Math.min(u.baseSpeed, u.speed + 9 * dt);
     }
 
     v.position.z += u.dir * u.speed * dt;
     if (u.dir === 1 && v.position.z > 210) v.position.z = -210;
     if (u.dir === -1 && v.position.z < -210) v.position.z = 210;
-
-    if (!currentVehicle && u.speed > 2.5 && v.position.distanceTo(player.position) < 2.55) {
-      const pushDir = new THREE.Vector3(
-        player.position.x >= v.position.x ? 2.6 : -2.6, 0, u.dir * 2.2
-      );
-      damagePlayer(22, pushDir, `TERTABRAK ${u.type.toUpperCase()}! -22 HP`);
-    }
   });
 
   // Peluru pistol
