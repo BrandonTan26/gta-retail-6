@@ -19,14 +19,15 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 
+// Langit biru siang cerah ala GTA / Mafia City
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd6b88e);
-scene.fog = new THREE.FogExp2(0xc9ad86, 0.0048);
+scene.background = new THREE.Color(0x60a5fa);
+scene.fog = new THREE.FogExp2(0x93c5fd, 0.0028);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 460);
-scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5c4f3d, 1.15));
-const sun = new THREE.DirectionalLight(0xffd9a0, 1.45);
-sun.position.set(45, 65, 35);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 480);
+scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x475569, 1.35));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(55, 85, 45);
 sun.castShadow = true;
 scene.add(sun);
 
@@ -52,8 +53,6 @@ const traffic = createTraffic(scene);
 const train = createTrain(scene);
 setupNetwork({ scene, player, onToast: showToast });
 
-pState.armFixMode = 0;
-
 window.addEventListener('pointerdown', () => startBGM(), { once: true });
 window.addEventListener('keydown', (e) => {
   startBGM();
@@ -75,11 +74,7 @@ if (copyBtn) {
       navigator.clipboard.writeText(idText).then(() => showToast('ID Mabar disalin: ' + idText));
     } else {
       const tmp = document.createElement('input');
-      tmp.value = idText;
-      document.body.appendChild(tmp);
-      tmp.select();
-      document.execCommand('copy');
-      tmp.remove();
+      tmp.value = idText; document.body.appendChild(tmp); tmp.select(); document.execCommand('copy'); tmp.remove();
       showToast('ID Mabar disalin: ' + idText);
     }
   };
@@ -120,26 +115,18 @@ function damagePlayer(amount, pushVec, msg) {
   hitCooldown = 0.85;
   playerHP -= amount;
   playCrash();
-  if (pushVec) {
-    const obj = currentVehicle || player;
-    obj.position.add(pushVec);
-  }
+  if (pushVec) (currentVehicle || player).position.add(pushVec);
   updateHUD();
   if (playerHP <= 0) {
-    playerHP = 100;
-    wanted = 0;
-    currentVehicle = null;
-    player.visible = true;
-    player.position.set(-5.5, 0, -2);
+    playerHP = 100; wanted = 0; currentVehicle = null;
+    player.visible = true; player.position.set(-5.5, 0, -2);
     npcs.forEach((n) => (n.userData.hostile = false));
-    updateHUD();
-    showToast('Kamu tumbang! Respawn di depan Alfamart.');
+    updateHUD(); showToast('Kamu tumbang! Respawn di depan Alfamart.');
   } else {
     showToast(msg);
   }
 }
 
-// Analog & Keyboard
 let joyVec = { x: 0, y: 0 };
 const joyZone = document.getElementById('joystick-zone');
 const joyStick = document.getElementById('joystick-stick');
@@ -162,16 +149,14 @@ const keys = {};
 window.addEventListener('keydown', (e) => (keys[e.code] = true));
 window.addEventListener('keyup', (e) => (keys[e.code] = false));
 
-let camYaw = 0;
-let camPitch = 0.3;
-let lastTouch = null;
+let camYaw = 0, camPitch = 0.28, lastTouch = null;
 const camZone = document.getElementById('camera-zone');
 camZone.addEventListener('touchstart', (e) => (lastTouch = e.touches[0]));
 camZone.addEventListener('touchmove', (e) => {
   if (!lastTouch) return;
   const t = e.touches[0];
   camYaw -= (t.clientX - lastTouch.clientX) * 0.007;
-  camPitch = Math.max(0.12, Math.min(0.95, camPitch + (t.clientY - lastTouch.clientY) * 0.005));
+  camPitch = Math.max(0.12, Math.min(0.9, camPitch + (t.clientY - lastTouch.clientY) * 0.005));
   lastTouch = t;
 });
 camZone.addEventListener('touchend', () => (lastTouch = null));
@@ -181,8 +166,7 @@ function hitNPC(npc, dmg) {
   npc.userData.hurtTimer = 0.35;
   npc.userData.hostile = true;
   npc.userData.staticNpc = false;
-  const push = new THREE.Vector3().subVectors(npc.position, player.position).normalize().multiplyScalar(0.9);
-  npc.position.add(push);
+  npc.position.add(new THREE.Vector3().subVectors(npc.position, player.position).normalize().multiplyScalar(0.9));
   if (npc.userData.hp <= 0) {
     if (npc.userData.role === 'Pencuri') { cash += 75000; showToast('Pencuri tumbang! +Rp 75.000'); }
     else { wanted = Math.min(5, wanted + 1); cash += 20000; showToast(`${npc.userData.role} tumbang! Wanted naik.`); }
@@ -195,7 +179,6 @@ function hitNPC(npc, dmg) {
   }
 }
 
-// === NAIK / BUKA PINTU / CARJACK KENDARAAN ===
 function toggleVehicle() {
   if (currentVehicle) {
     const v = currentVehicle;
@@ -205,17 +188,14 @@ function toggleVehicle() {
     showToast('Keluar dari kendaraan.');
     return;
   }
-
   if (player.position.distanceTo(motor.position) < 3.6) {
     currentVehicle = motor;
     player.visible = true;
     playMotorStart();
-    showToast('Naik Vario A 7894 SF! Gaspol!');
+    showToast('Naik Motor! Gaspol!');
     return;
   }
-
-  let nearest = null;
-  let minD = 4.6;
+  let nearest = null, minD = 4.6;
   for (const v of traffic) {
     const d = player.position.distanceTo(v.position);
     if (d < minD) { minD = d; nearest = v; }
@@ -224,11 +204,7 @@ function toggleVehicle() {
     const u = nearest.userData;
     if (u.hasDriver) {
       u.hasDriver = false;
-      if (u.driverMesh) u.driverMesh.visible = false;
-      const ejected = buildHumanNPC({
-        gender: 'male', age: 'adult', shirt: 0x334155, pants: 0x111827,
-        skin: 0xc68e63, hair: 0x09090b, role: 'Supir', hostile: true,
-      });
+      const ejected = buildHumanNPC({ role: 'Supir', hostile: true, shirt: 0x334155 });
       ejected.position.set(nearest.position.x - 2.3, 0, nearest.position.z);
       scene.add(ejected);
       npcs.push(ejected);
@@ -236,31 +212,26 @@ function toggleVehicle() {
       updateHUD();
       playPunch();
       showToast('Supir ditarik keluar! Kendaraan berhasil diambil!');
-    } else {
-      showToast('Masuk kendaraan!');
     }
     u.playerOwned = true;
     currentVehicle = nearest;
     player.visible = u.type === 'motor';
     playMotorStart();
   } else {
-    showToast('Dekati Motor Vario atau mobil/angkot di jalan!');
+    showToast('Dekati Motor atau mobil/taxy di jalan!');
   }
 }
 
 document.getElementById('btn-motor').onclick = toggleVehicle;
-
 document.getElementById('btn-weapon').onclick = () => {
   weaponIdx = (weaponIdx + 1) % ownedWeapons.length;
   attachWeaponMesh(pState, getCurrentWeapon());
   updateHUD();
   showToast('Senjata: ' + WEAPON_STATS[getCurrentWeapon()].name);
 };
-
 document.getElementById('btn-punch').onclick = () => {
   if (currentVehicle) return showToast('Turun dari kendaraan dulu!');
-  const wKey = getCurrentWeapon();
-  const stat = WEAPON_STATS[wKey];
+  const wKey = getCurrentWeapon(), stat = WEAPON_STATS[wKey];
   punchTimer = 0.3;
   if (wKey === 'pistol') {
     playGunshot();
@@ -274,12 +245,10 @@ document.getElementById('btn-punch').onclick = () => {
   if (wKey === 'sword' || wKey === 'bat') playSlash(); else playPunch();
   npcs.forEach((npc) => { if (player.position.distanceTo(npc.position) < stat.range) hitNPC(npc, stat.dmg); });
 };
-
 document.getElementById('btn-sprint').onclick = () => {
   isSprinting = !isSprinting;
   showToast(isSprinting ? 'Mode Lari Cepat: ON' : 'Mode Jalan Santai');
 };
-
 document.getElementById('btn-work').onclick = () => {
   if (player.position.distanceTo(cashierPad.position) < 3.0) {
     playBeep();
@@ -287,8 +256,7 @@ document.getElementById('btn-work').onclick = () => {
     cash += reward; carryingBox = false; updateHUD();
     showToast(`Kasir selesai! +Rp ${reward.toLocaleString('id-ID')}`);
   } else if (player.position.distanceTo(stockPad.position) < 3.0) {
-    carryingBox = true; playBeep();
-    showToast('Kardus restock diambil! Bawa ke kasir.');
+    carryingBox = true; playBeep(); showToast('Kardus restock diambil! Bawa ke kasir.');
   } else if (player.position.distanceTo(weaponPad.position) < 4.0) {
     const shop = [
       { id: 'bat', price: 40000, label: 'Tongkat' },
@@ -299,8 +267,7 @@ document.getElementById('btn-work').onclick = () => {
     if (!next) return showToast('Semua senjata sudah dibeli! Klik GANTI.');
     if (cash < next.price) return showToast(`Uang kurang! Butuh Rp ${next.price.toLocaleString('id-ID')}`);
     cash -= next.price; ownedWeapons.push(next.id); weaponIdx = ownedWeapons.length - 1;
-    attachWeaponMesh(pState, next.id); updateHUD(); playBeep();
-    showToast(`${next.label} dibeli!`);
+    attachWeaponMesh(pState, next.id); updateHUD(); playBeep(); showToast(`${next.label} dibeli!`);
   } else {
     showToast('Dekati Kasir, Restock, atau Toko Senjata.');
   }
@@ -309,29 +276,18 @@ document.getElementById('btn-work').onclick = () => {
 function drawMinimap() {
   const ctx = minimapCtx;
   ctx.clearRect(0, 0, 110, 110);
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, 110, 110);
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 110, 110);
   const cx = 55, cy = 55, scale = 0.95;
   const focus = currentVehicle ? currentVehicle.position : player.position;
-
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#475569';
   [0, -95, 95].forEach((rx) => ctx.fillRect(cx + (rx - 7 - focus.x) * scale, 0, 14 * scale, 110));
   [65, -75, 160].forEach((rz) => ctx.fillRect(0, cy + (rz - 7 - focus.z) * scale, 110, 14 * scale));
-
   ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.arc(cx + (-48 - focus.x) * scale, cy + (-32 - focus.z) * scale, 5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillRect(cx + (12 - focus.x) * scale, 0, 2.5, 110);
+  ctx.beginPath(); ctx.arc(cx + (-48 - focus.x) * scale, cy + (-32 - focus.z) * scale, 5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f97316';
   ctx.fillRect(cx + (train.position.x - focus.x) * scale - 2, cy + (train.position.z - focus.z) * scale - 6, 4, 12);
-
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
 }
 
 const clock = new THREE.Clock();
@@ -339,6 +295,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, clock.getDelta());
   if (hitCooldown > 0) hitCooldown -= dt;
+  if (pState.mixer) pState.mixer.update(dt);
 
   let ix = joyVec.x, iy = joyVec.y;
   if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
@@ -353,7 +310,7 @@ function animate() {
   if (isMoving) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const angle = Math.atan2(-nx, -ny) + camYaw;
-    const speed = currentVehicle ? (currentVehicle.userData.maxSpeed || 20) : (isSprinting ? 10 : 5.2);
+    const speed = currentVehicle ? (currentVehicle.userData.maxSpeed || 22) : (isSprinting ? 10 : 5.2);
     activeObj.rotation.y = angle;
     activeObj.position.x += Math.sin(angle) * speed * dt;
     activeObj.position.z += Math.cos(angle) * speed * dt;
@@ -362,20 +319,13 @@ function animate() {
   activeObj.position.x = Math.max(-310, Math.min(310, activeObj.position.x));
   activeObj.position.z = Math.max(-310, Math.min(310, activeObj.position.z));
 
-  // === FIX POSE TANGAN & KAKI ===
-  if (pState.bones) {
-    const b = pState.bones;
-    const r = pState.rest || {};
+  if (pState.bones && !pState.mixer) {
+    const b = pState.bones, r = pState.rest || {};
     const swing = isMoving && !currentVehicle ? Math.sin(walkPhase) * (isSprinting ? 0.35 : 0.22) : 0;
-
-    // Reset semua tulang ke pose asli file avatar.glb
-    Object.keys(b).forEach((k) => {
-      if (b[k] && r[k]) b[k].rotation.set(r[k].x, r[k].y, r[k].z);
-    });
+    Object.keys(b).forEach((k) => { if (b[k] && r[k]) b[k].rotation.set(r[k].x, r[k].y, r[k].z); });
 
     if (!currentVehicle) {
       if (pState.armFixMode === 0) {
-        // Default: turunkan tangan lewat sumbu Z (bukan X biar tidak maju seperti vampir)
         if (b.leftArm) b.leftArm.rotation.z += 1.25;
         if (b.rightArm) b.rightArm.rotation.z -= 1.25;
       } else if (pState.armFixMode === 1) {
@@ -385,21 +335,11 @@ function animate() {
         if (b.leftArm) b.leftArm.rotation.x -= 1.25;
         if (b.rightArm) b.rightArm.rotation.x -= 1.25;
       }
-      // Mode 3 = pose asli GLB tanpa modifikasi tangan
-
-      // Ayunan jalan sangat ringan supaya kaki tidak pernah terbalik
       if (isMoving) {
         if (b.leftUpLeg) b.leftUpLeg.rotation.x += swing;
         if (b.rightUpLeg) b.rightUpLeg.rotation.x -= swing;
-        if (b.leftArm) b.leftArm.rotation.x -= swing * 0.6;
-        if (b.rightArm) b.rightArm.rotation.x += swing * 0.6;
       }
       if (punchTimer > 0 && b.rightArm) b.rightArm.rotation.x -= 1.0;
-    } else if (currentVehicle.userData.type === 'motor') {
-      if (b.leftUpLeg) b.leftUpLeg.rotation.x -= 0.7;
-      if (b.rightUpLeg) b.rightUpLeg.rotation.x -= 0.7;
-      if (b.leftLeg) b.leftLeg.rotation.x += 0.7;
-      if (b.rightLeg) b.rightLeg.rotation.x += 0.7;
     }
   }
 
@@ -412,79 +352,57 @@ function animate() {
   }
   if (punchTimer > 0) punchTimer -= dt;
 
-  // === KERETA API KAI ===
+  // Kereta API
   train.position.z += train.userData.speed * dt;
   if (train.position.z > 240) train.position.z = -240;
-  const distTrainToPlayer = Math.hypot(activeObj.position.x - train.position.x, activeObj.position.z - (train.position.z - 12));
   train.userData.hornTimer -= dt;
-  if (distTrainToPlayer < 26 && train.userData.hornTimer <= 0) {
-    playTrainHorn();
-    train.userData.hornTimer = 4.5;
+  if (Math.hypot(activeObj.position.x - train.position.x, activeObj.position.z - (train.position.z - 12)) < 26 && train.userData.hornTimer <= 0) {
+    playTrainHorn(); train.userData.hornTimer = 4.5;
   }
   if (Math.abs(activeObj.position.x - train.position.x) < 2.2 &&
       activeObj.position.z < train.position.z + 6.5 && activeObj.position.z > train.position.z - 30.5) {
     damagePlayer(45, new THREE.Vector3(-4.5, 0, 0), 'TERTABRAK KERETA! -45 HP');
   }
 
-  // === TRAFFIC: BERHENTI OTOMATIS JIKA ADA ORANG / KENDARAAN DI DEPAN ===
+  // Traffic berhenti jika ada orang / kendaraan di depan
   traffic.forEach((v) => {
     const u = v.userData;
     if (v === currentVehicle || u.playerOwned) return;
+    let blocked = false, personInFront = false;
 
-    let blocked = false;
-    let personInFront = false;
-
-    // 1. Cek player (baik jalan kaki maupun naik kendaraan)
     const pAheadZ = (activeObj.position.z - v.position.z) * u.dir;
     const pSameLane = Math.abs(activeObj.position.x - v.position.x) < 2.7;
-    if (pSameLane && pAheadZ > 1.8 && pAheadZ < 11.5) {
-      blocked = true;
-      personInFront = !currentVehicle;
-    }
+    if (pSameLane && pAheadZ > 1.8 && pAheadZ < 11.5) { blocked = true; personInFront = !currentVehicle; }
 
-    // 2. Cek NPC warga / pedagang di depan
     if (!blocked) {
       for (const npc of npcs) {
         const nAheadZ = (npc.position.z - v.position.z) * u.dir;
-        const nSameLane = Math.abs(npc.position.x - v.position.x) < 2.5;
-        if (nSameLane && nAheadZ > 1.8 && nAheadZ < 9.5) {
-          blocked = true;
-          personInFront = true;
-          break;
+        if (Math.abs(npc.position.x - v.position.x) < 2.5 && nAheadZ > 1.8 && nAheadZ < 9.5) {
+          blocked = true; personInFront = true; break;
         }
       }
     }
-
-    // 3. Cek kendaraan lain di depan supaya tidak saling tabrak
     if (!blocked) {
       for (const other of traffic) {
         if (other === v) continue;
         const oAheadZ = (other.position.z - v.position.z) * u.dir;
-        const oSameLane = Math.abs(other.position.x - v.position.x) < 2.5;
-        if (oSameLane && oAheadZ > 3.0 && oAheadZ < 10.5) {
-          blocked = true;
-          break;
-        }
+        if (Math.abs(other.position.x - v.position.x) < 2.5 && oAheadZ > 3.0 && oAheadZ < 10.5) { blocked = true; break; }
       }
     }
 
     u.hornTimer -= dt;
     if (blocked) {
       u.speed = Math.max(0, u.speed - 28 * dt);
-      if (u.hornTimer <= 0 && (personInFront || pSameLane)) {
-        playHorn();
-        u.hornTimer = 2.8;
-      }
+      if (u.hornTimer <= 0 && (personInFront || pSameLane)) { playHorn(); u.hornTimer = 2.8; }
     } else {
       u.speed = Math.min(u.baseSpeed, u.speed + 9 * dt);
     }
-
     v.position.z += u.dir * u.speed * dt;
     if (u.dir === 1 && v.position.z > 210) v.position.z = -210;
     if (u.dir === -1 && v.position.z < -210) v.position.z = 210;
   });
 
-  // Peluru pistol
+  // Peluru
   for (let i = bullets.length - 1; i >= 0; i--) {
     const bul = bullets[i];
     bul.mesh.position.addScaledVector(bul.dir, 36 * dt);
@@ -492,15 +410,13 @@ function animate() {
     let hit = false;
     for (const npc of npcs) {
       if (bul.mesh.position.distanceTo(new THREE.Vector3(npc.position.x, 1.1, npc.position.z)) < 1.15) {
-        hitNPC(npc, bul.dmg);
-        hit = true;
-        break;
+        hitNPC(npc, bul.dmg); hit = true; break;
       }
     }
     if (hit || bul.life <= 0) { scene.remove(bul.mesh); bullets.splice(i, 1); }
   }
 
-  // AI NPC
+  // NPC AI
   npcs.forEach((npc) => {
     const u = npc.userData;
     const dist = npc.position.distanceTo(player.position);
@@ -510,7 +426,6 @@ function animate() {
       if (dist > 1.7) {
         npc.position.x += Math.sin(ang) * 3.8 * dt;
         npc.position.z += Math.cos(ang) * 3.8 * dt;
-        u.phase += dt * 10;
       } else {
         u.attackTimer -= dt;
         if (u.attackTimer <= 0) {
@@ -523,21 +438,15 @@ function animate() {
       npc.position.x += Math.sin(u.dir) * 1.4 * dt;
       npc.position.z += Math.cos(u.dir) * 1.4 * dt;
       npc.rotation.y = u.dir;
-      u.phase += dt * 5;
     }
-    const sw = u.staticNpc ? 0 : Math.sin(u.phase) * 0.45;
-    if (u.leftLeg) u.leftLeg.rotation.x = sw;
-    if (u.rightLeg) u.rightLeg.rotation.x = -sw;
-    if (u.leftArm) u.leftArm.rotation.x = -sw;
-    if (u.rightArm) u.rightArm.rotation.x = u.hostile && dist < 2.2 ? -1.4 : sw;
     npc.rotation.z = u.hurtTimer > 0 ? 0.35 : 0;
     if (u.hurtTimer > 0) u.hurtTimer -= dt;
   });
 
   const focus = currentVehicle ? currentVehicle.position : player.position;
-  const distCam = currentVehicle ? (currentVehicle.userData.type === 'motor' ? 8.2 : 10.5) : 5.8;
+  const distCam = currentVehicle ? (currentVehicle.userData.type === 'motor' ? 8.0 : 10.5) : 5.8;
   camera.position.lerp(
-    new THREE.Vector3(focus.x - Math.sin(camYaw) * distCam, focus.y + 2.4 + camPitch * 3.6, focus.z - Math.cos(camYaw) * distCam),
+    new THREE.Vector3(focus.x - Math.sin(camYaw) * distCam, focus.y + 2.3 + camPitch * 3.5, focus.z - Math.cos(camYaw) * distCam),
     0.14
   );
   camera.lookAt(focus.x, focus.y + 1.35, focus.z);
