@@ -11,13 +11,13 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b5d6);
-scene.fog = new THREE.FogExp2(0x87b5d6, 0.0075);
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.FogExp2(0xcceeff, 0.0045);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 320);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.95));
-const sun = new THREE.DirectionalLight(0xfff4d6, 1.3);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 1.15));
+const sun = new THREE.DirectionalLight(0xfffbeb, 1.4);
 sun.position.set(35, 55, 25);
 sun.castShadow = true;
 scene.add(sun);
@@ -220,7 +220,9 @@ function animate() {
   if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
 
   const mag = Math.hypot(ix, iy);
-  if (mag > 0.08) {
+  const isMoving = mag > 0.08;
+
+  if (isMoving) {
     const nx = ix / Math.max(1, mag);
     const ny = iy / Math.max(1, mag);
     const angle = Math.atan2(nx, ny) + camYaw;
@@ -239,6 +241,33 @@ function animate() {
   } else if (pState.fallbackLegs.left) {
     pState.fallbackLegs.left.rotation.x = 0;
     pState.fallbackLegs.right.rotation.x = 0;
+  }
+
+  // Animasi tulang untuk avatar.glb (Avaturn) — bebas T-pose!
+  if (pState.bones) {
+    const b = pState.bones;
+    const swing = isMoving && !onMotor ? Math.sin(walkPhase) * (isSprinting ? 0.65 : 0.42) : 0;
+
+    if (onMotor) {
+      if (b.leftArm) { b.leftArm.rotation.z = 0.9; b.leftArm.rotation.x = -0.8; }
+      if (b.rightArm) { b.rightArm.rotation.z = -0.9; b.rightArm.rotation.x = -0.8; }
+      if (b.leftUpLeg) b.leftUpLeg.rotation.x = -0.95;
+      if (b.rightUpLeg) b.rightUpLeg.rotation.x = -0.95;
+      if (b.leftLeg) b.leftLeg.rotation.x = 1.0;
+      if (b.rightLeg) b.rightLeg.rotation.x = 1.0;
+    } else {
+      if (b.leftArm) { b.leftArm.rotation.z = 1.25; b.leftArm.rotation.x = -swing; }
+      if (b.rightArm) {
+        b.rightArm.rotation.z = -1.25;
+        b.rightArm.rotation.x = punchTimer > 0 ? -1.45 : swing;
+      }
+      if (b.leftForeArm) b.leftForeArm.rotation.z = 0.15;
+      if (b.rightForeArm) b.rightForeArm.rotation.z = -0.15;
+      if (b.leftUpLeg) b.leftUpLeg.rotation.x = swing;
+      if (b.rightUpLeg) b.rightUpLeg.rotation.x = -swing;
+      if (b.leftLeg) b.leftLeg.rotation.x = isMoving ? Math.max(0, -Math.sin(walkPhase)) * 0.45 : 0;
+      if (b.rightLeg) b.rightLeg.rotation.x = isMoving ? Math.max(0, Math.sin(walkPhase)) * 0.45 : 0;
+    }
   }
 
   if (onMotor) {
